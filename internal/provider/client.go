@@ -498,16 +498,19 @@ func (c *client) deleteStartupScript(ctx context.Context, id string) error {
 // Virtual machine types.
 
 type vm struct {
-	ID              string `json:"id"`
-	Name            string `json:"name"`
-	VCPU            int    `json:"vcpu"`
-	RAM             int    `json:"ram"`
-	Disk            int    `json:"disk"`
-	MainIPv4        string `json:"main_ipv4"`
-	MainIPv6        string `json:"main_ipv6"`
-	Template        string `json:"template"`
-	FirewallGroupID string `json:"firewall_group_id"`
-	Status          string `json:"status"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	VCPU     int    `json:"vcpu"`
+	RAM      int    `json:"ram"`
+	Disk     int    `json:"disk"`
+	MainIPv4 string `json:"main_ipv4"`
+	MainIPv6 string `json:"main_ipv6"`
+	Template string `json:"template"`
+	// FirewallGroupID is a pointer because the API returns JSON null when
+	// no firewall group is attached, which must be distinguished from an
+	// empty string to match Terraform's null vs "" semantics.
+	FirewallGroupID *string `json:"firewall_group_id"`
+	Status          string  `json:"status"`
 }
 
 type createVMRequest struct {

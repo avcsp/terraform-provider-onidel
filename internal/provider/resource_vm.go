@@ -336,7 +336,11 @@ func vmModelFromAPI(prior vmResourceModel, v vm, privateIP string) vmResourceMod
 	prior.CPU = types.Int64Value(int64(v.VCPU))
 	prior.RAM = types.Int64Value(int64(v.RAM))
 	prior.Disk = types.Int64Value(int64(v.Disk))
-	prior.FirewallGroupID = types.StringValue(v.FirewallGroupID)
+	if v.FirewallGroupID == nil {
+		prior.FirewallGroupID = types.StringNull()
+	} else {
+		prior.FirewallGroupID = types.StringValue(*v.FirewallGroupID)
+	}
 	prior.PublicIPv4 = types.StringValue(v.MainIPv4)
 	prior.PublicIPv6 = types.StringValue(v.MainIPv6)
 	prior.PrivateIP = types.StringValue(privateIP)
