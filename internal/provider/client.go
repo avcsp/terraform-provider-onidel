@@ -531,12 +531,18 @@ type renameVMRequest struct {
 	Name   string `json:"name"`
 }
 
-func (c *client) createVM(ctx context.Context, req createVMRequest) (*vm, error) {
-	var out vm
+// createVMResponse is confirmed (live API) to return only the new VM's ID
+// on create — not the full VM object despite the docs' example response.
+type createVMResponse struct {
+	InstanceID string `json:"instance_id"`
+}
+
+func (c *client) createVM(ctx context.Context, req createVMRequest) (string, error) {
+	var out createVMResponse
 	if err := c.do(ctx, http.MethodPost, "/vm", req, &out); err != nil {
-		return nil, err
+		return "", err
 	}
-	return &out, nil
+	return out.InstanceID, nil
 }
 
 func (c *client) getVM(ctx context.Context, id string) (*vm, error) {

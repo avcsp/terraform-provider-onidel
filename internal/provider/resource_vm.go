@@ -174,7 +174,7 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 		return
 	}
 
-	created, err := r.client.createVM(ctx, createVMRequest{
+	createdID, err := r.client.createVM(ctx, createVMRequest{
 		TeamID:          plan.TeamID.ValueString(),
 		Name:            plan.Name.ValueString(),
 		PaymentCycle:    plan.PaymentCycle.ValueString(),
@@ -197,13 +197,13 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 	// Save the ID as soon as we have it, before any further reads, so a
 	// later failure (polling, private IP lookup) doesn't orphan a real VM
 	// that Terraform has no record of.
-	plan.ID = types.StringValue(created.ID)
+	plan.ID = types.StringValue(createdID)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	fetched, err := r.client.getVM(ctx, created.ID)
+	fetched, err := r.client.getVM(ctx, createdID)
 	if err != nil {
 		resp.Diagnostics.AddError("Error Reading Created VM", err.Error())
 		return
@@ -211,7 +211,7 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 
 	privateIP := ""
 	if len(vpcs) > 0 {
-		privateIP, err = r.client.vmPrivateIP(ctx, vpcs[0], created.ID)
+		privateIP, err = r.client.vmPrivateIP(ctx, vpcs[0], createdID)
 		if err != nil {
 			resp.Diagnostics.AddError("Error Reading VM Private IP", err.Error())
 			return
