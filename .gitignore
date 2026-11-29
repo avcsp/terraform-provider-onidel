@@ -1,0 +1,6 @@
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+terraform-provider-onidel
+terraform-provider-onidel.exe
