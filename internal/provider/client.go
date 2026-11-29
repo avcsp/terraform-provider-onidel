@@ -107,16 +107,35 @@ type vpcTeamRef struct {
 }
 
 type vpc struct {
-	ID               string     `json:"id"`
-	Name             string     `json:"name"`
-	Description      string     `json:"description"`
-	DateCreated      string     `json:"date_created"`
-	Status           string     `json:"status"`
-	Location         string     `json:"location"`
-	V4Subnet         string     `json:"v4_subnet"`
-	V4SubnetMask     string     `json:"v4_subnet_mask"`
-	OwnerTeam        vpcTeamRef `json:"owner_team"`
-	AttachedVMsCount int        `json:"attached_vms_count"`
+	ID               string         `json:"id"`
+	Name             string         `json:"name"`
+	Description      string         `json:"description"`
+	DateCreated      string         `json:"date_created"`
+	Status           string         `json:"status"`
+	Location         string         `json:"location"`
+	V4Subnet         string         `json:"v4_subnet"`
+	V4SubnetMask     flexibleString `json:"v4_subnet_mask"`
+	OwnerTeam        vpcTeamRef     `json:"owner_team"`
+	AttachedVMsCount int            `json:"attached_vms_count"`
+}
+
+// flexibleString unmarshals a JSON string or number into a Go string.
+// Onidel's API is inconsistent about whether v4_subnet_mask is returned
+// as a string (per their docs) or a number (observed in practice).
+type flexibleString string
+
+func (s *flexibleString) UnmarshalJSON(data []byte) error {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) >= 2 && trimmed[0] == '"' && trimmed[len(trimmed)-1] == '"' {
+		var str string
+		if err := json.Unmarshal(trimmed, &str); err != nil {
+			return err
+		}
+		*s = flexibleString(str)
+		return nil
+	}
+	*s = flexibleString(trimmed)
+	return nil
 }
 
 type vpcEnvelope struct {

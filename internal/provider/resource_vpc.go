@@ -219,7 +219,7 @@ func vpcModelFromAPI(v vpc) vpcResourceModel {
 		Name:             types.StringValue(v.Name),
 		Description:      types.StringValue(v.Description),
 		V4Subnet:         types.StringValue(v.V4Subnet),
-		V4SubnetMask:     types.StringValue(v.V4SubnetMask),
+		V4SubnetMask:     types.StringValue(string(v.V4SubnetMask)),
 		Status:           types.StringValue(v.Status),
 		OwnerTeamID:      types.StringValue(v.OwnerTeam.ID),
 		AttachedVMsCount: types.Int64Value(int64(v.AttachedVMsCount)),
