@@ -263,3 +263,226 @@ func (c *client) updateSSHKey(ctx context.Context, id string, req updateSSHKeyRe
 func (c *client) deleteSSHKey(ctx context.Context, id string) error {
 	return c.do(ctx, http.MethodDelete, "/ssh_keys/"+id, nil, nil)
 }
+
+// Firewall types.
+//
+// Onidel's firewall endpoints have been observed to return misleading HTTP
+// status codes (e.g. 401 on a POST that actually created the resource, 404
+// on a DELETE that actually removed it) while the underlying mutation
+// succeeds. Create/delete below always re-verify the real state via GET/list
+// rather than trusting the mutation call's reported status code alone.
+
+type firewallGroup struct {
+	ID            string `json:"id"`
+	Description   string `json:"description"`
+	Created       string `json:"created"`
+	Updated       string `json:"updated"`
+	InstanceCount int    `json:"instance_count"`
+	RuleCount     int    `json:"rule_count"`
+}
+
+type firewallGroupEnvelope struct {
+	FirewallGroup firewallGroup `json:"firewall_group"`
+}
+
+type firewallGroupListEnvelope struct {
+	FirewallGroups []firewallGroup `json:"firewall_groups"`
+}
+
+type createFirewallGroupRequest struct {
+	TeamID      string `json:"team_id,omitempty"`
+	Description string `json:"description"`
+}
+
+type updateFirewallGroupRequest struct {
+	TeamID      string `json:"team_id,omitempty"`
+	Description string `json:"description"`
+}
+
+func (c *client) createFirewallGroup(ctx context.Context, req createFirewallGroupRequest) (*firewallGroup, error) {
+	var out firewallGroupEnvelope
+	err := c.do(ctx, http.MethodPost, "/network/firewalls", req, &out)
+	if err == nil && out.FirewallGroup.ID != "" {
+		return &out.FirewallGroup, nil
+	}
+
+	// The create call errored or returned an empty body; check whether it
+	// actually succeeded anyway before giving up.
+	found, findErr := c.findFirewallGroupByDescription(ctx, req.Description)
+	if findErr == nil && found != nil {
+		return found, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return nil, fmt.Errorf("firewall group create returned no id and could not be found afterward")
+}
+
+func (c *client) findFirewallGroupByDescription(ctx context.Context, description string) (*firewallGroup, error) {
+	var out firewallGroupListEnvelope
+	if err := c.do(ctx, http.MethodGet, "/network/firewalls", nil, &out); err != nil {
+		return nil, err
+	}
+	for _, g := range out.FirewallGroups {
+		if g.Description == description {
+			return &g, nil
+		}
+	}
+	return nil, nil
+}
+
+func (c *client) getFirewallGroup(ctx context.Context, id string) (*firewallGroup, error) {
+	var out firewallGroupEnvelope
+	if err := c.do(ctx, http.MethodGet, "/network/firewalls/"+id, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out.FirewallGroup, nil
+}
+
+func (c *client) updateFirewallGroup(ctx context.Context, id string, req updateFirewallGroupRequest) error {
+	return c.do(ctx, http.MethodPut, "/network/firewalls/"+id, req, nil)
+}
+
+func (c *client) deleteFirewallGroup(ctx context.Context, id string) error {
+	err := c.do(ctx, http.MethodDelete, "/network/firewalls/"+id, nil, nil)
+	if err == nil {
+		return nil
+	}
+	// Confirm whether it's actually gone before surfacing the error;
+	// delete has been observed to report 404 despite succeeding.
+	if _, getErr := c.getFirewallGroup(ctx, id); isNotFound(getErr) {
+		return nil
+	}
+	return err
+}
+
+type firewallRule struct {
+	ID         string `json:"id"`
+	Group      string `json:"group"`
+	IPType     string `json:"ip_type"`
+	Action     string `json:"action"`
+	Protocol   string `json:"protocol"`
+	Port       string `json:"port"`
+	Subnet     string `json:"subnet"`
+	SubnetSize int    `json:"subnet_size"`
+	Desc       string `json:"desc"`
+}
+
+type firewallRuleEnvelope struct {
+	FirewallRule firewallRule `json:"firewall_rule"`
+}
+
+type firewallRuleListEnvelope struct {
+	FirewallRules []firewallRule `json:"firewall_rules"`
+}
+
+type createFirewallRuleRequest struct {
+	TeamID     string `json:"team_id,omitempty"`
+	Protocol   string `json:"protocol"`
+	Port       string `json:"port,omitempty"`
+	Subnet     string `json:"subnet"`
+	SubnetSize int    `json:"subnet_size"`
+	Desc       string `json:"desc,omitempty"`
+}
+
+func (c *client) createFirewallRule(ctx context.Context, groupID string, req createFirewallRuleRequest) (*firewallRule, error) {
+	var out firewallRuleEnvelope
+	err := c.do(ctx, http.MethodPost, "/network/firewalls/"+groupID+"/rules", req, &out)
+	if err == nil && out.FirewallRule.ID != "" {
+		return &out.FirewallRule, nil
+	}
+
+	found, findErr := c.findFirewallRule(ctx, groupID, req)
+	if findErr == nil && found != nil {
+		return found, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return nil, fmt.Errorf("firewall rule create returned no id and could not be found afterward")
+}
+
+func (c *client) findFirewallRule(ctx context.Context, groupID string, req createFirewallRuleRequest) (*firewallRule, error) {
+	var out firewallRuleListEnvelope
+	if err := c.do(ctx, http.MethodGet, "/network/firewalls/"+groupID+"/rules", nil, &out); err != nil {
+		return nil, err
+	}
+	for _, r := range out.FirewallRules {
+		if r.Protocol == req.Protocol && r.Port == req.Port && r.Subnet == req.Subnet && r.SubnetSize == req.SubnetSize {
+			return &r, nil
+		}
+	}
+	return nil, nil
+}
+
+func (c *client) getFirewallRule(ctx context.Context, groupID, ruleID string) (*firewallRule, error) {
+	var out firewallRuleEnvelope
+	if err := c.do(ctx, http.MethodGet, "/network/firewalls/"+groupID+"/rules/"+ruleID, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out.FirewallRule, nil
+}
+
+func (c *client) deleteFirewallRule(ctx context.Context, groupID, ruleID string) error {
+	err := c.do(ctx, http.MethodDelete, "/network/firewalls/"+groupID+"/rules/"+ruleID, nil, nil)
+	if err == nil {
+		return nil
+	}
+	if _, getErr := c.getFirewallRule(ctx, groupID, ruleID); isNotFound(getErr) {
+		return nil
+	}
+	return err
+}
+
+// Startup script types.
+
+type startupScript struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Content     string `json:"content"`
+	RawUserData bool   `json:"raw_user_data"`
+	Created     string `json:"created"`
+	Updated     string `json:"updated"`
+}
+
+type startupScriptEnvelope struct {
+	Script startupScript `json:"script"`
+}
+
+type createStartupScriptRequest struct {
+	TeamID      string `json:"team_id,omitempty"`
+	Name        string `json:"name"`
+	Content     string `json:"content"`
+	RawUserData bool   `json:"raw_user_data"`
+}
+
+type updateStartupScriptRequest struct {
+	TeamID      string `json:"team_id,omitempty"`
+	Name        string `json:"name"`
+	Content     string `json:"content"`
+	RawUserData bool   `json:"raw_user_data"`
+}
+
+func (c *client) createStartupScript(ctx context.Context, req createStartupScriptRequest) (*startupScript, error) {
+	var out startupScriptEnvelope
+	if err := c.do(ctx, http.MethodPost, "/startup_scripts", req, &out); err != nil {
+		return nil, err
+	}
+	return &out.Script, nil
+}
+
+func (c *client) getStartupScript(ctx context.Context, id string) (*startupScript, error) {
+	var out startupScriptEnvelope
+	if err := c.do(ctx, http.MethodGet, "/startup_scripts/"+id, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out.Script, nil
+}
+
+func (c *client) updateStartupScript(ctx context.Context, id string, req updateStartupScriptRequest) error {
+	return c.do(ctx, http.MethodPatch, "/startup_scripts/"+id, req, nil)
+}
+
+func (c *client) deleteStartupScript(ctx context.Context, id string) error {
+	return c.do(ctx, http.MethodDelete, "/startup_scripts/"+id, nil, nil)
+}

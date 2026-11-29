@@ -80,6 +80,9 @@ func (p *onidelProvider) Resources(_ context.Context) []func() resource.Resource
 	return []func() resource.Resource{
 		NewVPCResource,
 		NewSSHKeyResource,
+		NewFirewallGroupResource,
+		NewFirewallRuleResource,
+		NewStartupScriptResource,
 	}
 }
 
