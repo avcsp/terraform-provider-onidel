@@ -214,3 +214,52 @@ func (c *client) updateVPC(ctx context.Context, id string, req updateVPCRequest)
 func (c *client) deleteVPC(ctx context.Context, id string) error {
 	return c.do(ctx, http.MethodDelete, "/network/vpcs/"+id, nil, nil)
 }
+
+// SSH key types
+
+type sshKey struct {
+	ID      string `json:"id"`
+	Created string `json:"created"`
+	Name    string `json:"name"`
+	SSHKey  string `json:"ssh_key"`
+}
+
+type sshKeyEnvelope struct {
+	SSHKey sshKey `json:"ssh_key"`
+}
+
+type createSSHKeyRequest struct {
+	TeamID string `json:"team_id,omitempty"`
+	Name   string `json:"name"`
+	SSHKey string `json:"ssh_key"`
+}
+
+type updateSSHKeyRequest struct {
+	TeamID string `json:"team_id,omitempty"`
+	Name   string `json:"name"`
+	SSHKey string `json:"ssh_key"`
+}
+
+func (c *client) createSSHKey(ctx context.Context, req createSSHKeyRequest) (*sshKey, error) {
+	var out sshKeyEnvelope
+	if err := c.do(ctx, http.MethodPost, "/ssh_keys", req, &out); err != nil {
+		return nil, err
+	}
+	return &out.SSHKey, nil
+}
+
+func (c *client) getSSHKey(ctx context.Context, id string) (*sshKey, error) {
+	var out sshKeyEnvelope
+	if err := c.do(ctx, http.MethodGet, "/ssh_keys/"+id, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out.SSHKey, nil
+}
+
+func (c *client) updateSSHKey(ctx context.Context, id string, req updateSSHKeyRequest) error {
+	return c.do(ctx, http.MethodPatch, "/ssh_keys/"+id, req, nil)
+}
+
+func (c *client) deleteSSHKey(ctx context.Context, id string) error {
+	return c.do(ctx, http.MethodDelete, "/ssh_keys/"+id, nil, nil)
+}
