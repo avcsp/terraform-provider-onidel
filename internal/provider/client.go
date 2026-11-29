@@ -494,3 +494,86 @@ func (c *client) updateStartupScript(ctx context.Context, id string, req updateS
 func (c *client) deleteStartupScript(ctx context.Context, id string) error {
 	return c.do(ctx, http.MethodDelete, "/startup_scripts/"+id, nil, nil)
 }
+
+// Virtual machine types.
+
+type vm struct {
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	VCPU            int    `json:"vcpu"`
+	RAM             int    `json:"ram"`
+	Disk            int    `json:"disk"`
+	MainIPv4        string `json:"main_ipv4"`
+	MainIPv6        string `json:"main_ipv6"`
+	Template        string `json:"template"`
+	FirewallGroupID string `json:"firewall_group_id"`
+	Status          string `json:"status"`
+}
+
+type createVMRequest struct {
+	TeamID          string   `json:"team_id,omitempty"`
+	Name            string   `json:"name"`
+	PaymentCycle    string   `json:"payment_cycle"`
+	InstanceType    string   `json:"instance_type"`
+	Location        string   `json:"location"`
+	CPU             int      `json:"cpu"`
+	RAM             int      `json:"ram"`
+	Disk            int      `json:"disk"`
+	OS              int      `json:"os,omitempty"`
+	SSHKeys         []string `json:"ssh_keys,omitempty"`
+	VPCs            []string `json:"vpcs,omitempty"`
+	FirewallGroupID string   `json:"firewall_group_id,omitempty"`
+	StartupScriptID string   `json:"startup_script_id,omitempty"`
+}
+
+type renameVMRequest struct {
+	TeamID string `json:"team_id,omitempty"`
+	Name   string `json:"name"`
+}
+
+func (c *client) createVM(ctx context.Context, req createVMRequest) (*vm, error) {
+	var out vm
+	if err := c.do(ctx, http.MethodPost, "/vm", req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *client) getVM(ctx context.Context, id string) (*vm, error) {
+	var out vm
+	if err := c.do(ctx, http.MethodGet, "/vm/"+id, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *client) renameVM(ctx context.Context, id string, req renameVMRequest) error {
+	return c.do(ctx, http.MethodPatch, "/vm/"+id, req, nil)
+}
+
+func (c *client) deleteVM(ctx context.Context, id string) error {
+	return c.do(ctx, http.MethodDelete, "/vm/"+id, nil, nil)
+}
+
+// vmPrivateIP finds this VM's private address within a VPC by looking it
+// up via the VPC's attached_vms list, since the VM's own GET response has
+// no private-IP field.
+func (c *client) vmPrivateIP(ctx context.Context, vpcID, vmID string) (string, error) {
+	var out struct {
+		VPC struct {
+			AttachedVMs []struct {
+				ID      string `json:"id"`
+				Address string `json:"address"`
+			} `json:"attached_vms"`
+		} `json:"vpc"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/network/vpcs/"+vpcID, nil, &out); err != nil {
+		return "", err
+	}
+	for _, v := range out.VPC.AttachedVMs {
+		if v.ID == vmID {
+			return v.Address, nil
+		}
+	}
+	return "", nil
+}

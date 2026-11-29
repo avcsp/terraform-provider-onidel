@@ -83,6 +83,7 @@ func (p *onidelProvider) Resources(_ context.Context) []func() resource.Resource
 		NewFirewallGroupResource,
 		NewFirewallRuleResource,
 		NewStartupScriptResource,
+		NewVMResource,
 	}
 }
 
