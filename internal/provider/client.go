@@ -553,6 +553,35 @@ func (c *client) getVM(ctx context.Context, id string) (*vm, error) {
 	return &out, nil
 }
 
+// waitForVM polls getVM until it succeeds, mirroring waitForVPC: a VM's GET
+// endpoint has been observed to 404 immediately after create while the VM
+// is still being provisioned.
+func (c *client) waitForVM(ctx context.Context, id string) (*vm, error) {
+	const (
+		pollInterval = 5 * time.Second
+		timeout      = 30 * time.Minute
+	)
+
+	deadline := time.Now().Add(timeout)
+	for {
+		v, err := c.getVM(ctx, id)
+		if err == nil {
+			return v, nil
+		}
+		if !isNotFound(err) || time.Now().After(deadline) {
+			return nil, err
+		}
+
+		timer := time.NewTimer(pollInterval)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
+	}
+}
+
 func (c *client) renameVM(ctx context.Context, id string, req renameVMRequest) error {
 	return c.do(ctx, http.MethodPatch, "/vm/"+id, req, nil)
 }

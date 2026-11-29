@@ -196,14 +196,25 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 
 	// Save the ID as soon as we have it, before any further reads, so a
 	// later failure (polling, private IP lookup) doesn't orphan a real VM
-	// that Terraform has no record of.
+	// that Terraform has no record of. Every computed attribute must be
+	// set to a known value here, even if provisional — Terraform rejects
+	// a partial state write that leaves any attribute Unknown.
 	plan.ID = types.StringValue(createdID)
+	if plan.TeamID.IsUnknown() {
+		plan.TeamID = types.StringValue("")
+	}
+	plan.PublicIPv4 = types.StringValue("")
+	plan.PublicIPv6 = types.StringValue("")
+	plan.PrivateIP = types.StringValue("")
+	plan.Status = types.StringValue("building")
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	fetched, err := r.client.getVM(ctx, createdID)
+	// The VM may still be provisioning immediately after create, during
+	// which the get endpoint 404s, so poll until it's queryable.
+	fetched, err := r.client.waitForVM(ctx, createdID)
 	if err != nil {
 		resp.Diagnostics.AddError("Error Reading Created VM", err.Error())
 		return
