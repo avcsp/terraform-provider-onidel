@@ -179,8 +179,8 @@ func (c *client) getVPC(ctx context.Context, id string) (*vpc, error) {
 // creation, so a bare fetch right after create is not reliable.
 func (c *client) waitForVPC(ctx context.Context, id string) (*vpc, error) {
 	const (
-		pollInterval = 3 * time.Second
-		timeout      = 2 * time.Minute
+		pollInterval = 5 * time.Second
+		timeout      = 10 * time.Minute
 	)
 
 	deadline := time.Now().Add(timeout)
