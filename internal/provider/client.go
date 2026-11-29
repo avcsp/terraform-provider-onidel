@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 )
 
 const defaultBaseURL = "https://api.cloud.onidel.com"
@@ -171,6 +172,35 @@ func (c *client) getVPC(ctx context.Context, id string) (*vpc, error) {
 		return nil, err
 	}
 	return &out.VPC, nil
+}
+
+// waitForVPC polls getVPC until it succeeds. Onidel's API returns 404 for a
+// VPC's GET endpoint while it is still in "building" state immediately after
+// creation, so a bare fetch right after create is not reliable.
+func (c *client) waitForVPC(ctx context.Context, id string) (*vpc, error) {
+	const (
+		pollInterval = 3 * time.Second
+		timeout      = 2 * time.Minute
+	)
+
+	deadline := time.Now().Add(timeout)
+	for {
+		v, err := c.getVPC(ctx, id)
+		if err == nil {
+			return v, nil
+		}
+		if !isNotFound(err) || time.Now().After(deadline) {
+			return nil, err
+		}
+
+		timer := time.NewTimer(pollInterval)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
+	}
 }
 
 func (c *client) updateVPC(ctx context.Context, id string, req updateVPCRequest) (*vpc, error) {

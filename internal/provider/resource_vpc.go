@@ -47,9 +47,9 @@ func (r *vpcResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 		Description: "Manages an Onidel VPC.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				Computed:            true,
-				Description:         "VPC UUID.",
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Computed:      true,
+				Description:   "VPC UUID.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"team_id": schema.StringAttribute{
 				Optional:      true,
@@ -129,8 +129,10 @@ func (r *vpcResource) Create(ctx context.Context, req resource.CreateRequest, re
 	}
 
 	// The create response body isn't documented to include the full VPC
-	// object, so fetch it to populate computed fields reliably.
-	fetched, err := r.client.getVPC(ctx, created.ID)
+	// object, so fetch it to populate computed fields reliably. The VPC
+	// may still be "building" immediately after create, during which the
+	// get endpoint 404s, so poll until it's queryable.
+	fetched, err := r.client.waitForVPC(ctx, created.ID)
 	if err != nil {
 		resp.Diagnostics.AddError("Error Reading Created VPC", err.Error())
 		return
