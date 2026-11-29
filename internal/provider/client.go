@@ -18,14 +18,22 @@ type client struct {
 	httpClient *http.Client
 }
 
+// requestTimeout bounds a single HTTP request. Without it, a stalled or
+// dropped connection blocks forever (http.DefaultClient has no timeout),
+// which silently defeats waitForVPC's own deadline logic since that logic
+// never gets a chance to run while stuck inside a single blocked call.
+const requestTimeout = 30 * time.Second
+
 func newClient(baseURL, apiKey string) *client {
 	if baseURL == "" {
 		baseURL = defaultBaseURL
 	}
 	return &client{
-		baseURL:    baseURL,
-		apiKey:     apiKey,
-		httpClient: http.DefaultClient,
+		baseURL: baseURL,
+		apiKey:  apiKey,
+		httpClient: &http.Client{
+			Timeout: requestTimeout,
+		},
 	}
 }
 
