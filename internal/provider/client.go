@@ -180,7 +180,7 @@ func (c *client) getVPC(ctx context.Context, id string) (*vpc, error) {
 func (c *client) waitForVPC(ctx context.Context, id string) (*vpc, error) {
 	const (
 		pollInterval = 5 * time.Second
-		timeout      = 10 * time.Minute
+		timeout      = 30 * time.Minute
 	)
 
 	deadline := time.Now().Add(timeout)
