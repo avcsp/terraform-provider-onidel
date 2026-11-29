@@ -44,7 +44,7 @@ func (p *onidelProvider) Schema(_ context.Context, _ provider.SchemaRequest, res
 			},
 			"base_url": schema.StringAttribute{
 				Optional:    true,
-				Description: "Onidel API base URL. Defaults to https://api.onidel.com/v1.",
+				Description: "Onidel API base URL. Defaults to https://api.cloud.onidel.com.",
 			},
 		},
 	}

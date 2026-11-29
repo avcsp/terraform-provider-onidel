@@ -30,4 +30,4 @@ provider "onidel" {
 ### Optional
 
 - `api_key` (String, Sensitive) Onidel API token. Falls back to the `ONIDEL_API_KEY` environment variable.
-- `base_url` (String) Onidel API base URL. Defaults to `https://api.onidel.com/v1`.
+- `base_url` (String) Onidel API base URL. Defaults to `https://api.cloud.onidel.com`.

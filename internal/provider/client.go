@@ -9,7 +9,7 @@ import (
 	"net/http"
 )
 
-const defaultBaseURL = "https://api.onidel.com/v1"
+const defaultBaseURL = "https://api.cloud.onidel.com"
 
 type client struct {
 	baseURL    string
