@@ -128,6 +128,16 @@ func (r *vpcResource) Create(ctx context.Context, req resource.CreateRequest, re
 		return
 	}
 
+	// Save the ID as soon as we have it, before waiting for the VPC to
+	// become queryable. If the wait below fails or times out, Terraform
+	// still knows this resource exists (via its ID) instead of leaving an
+	// orphaned, untracked VPC that a retried apply would try to recreate.
+	plan.ID = types.StringValue(created.ID)
+	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// The create response body isn't documented to include the full VPC
 	// object, so fetch it to populate computed fields reliably. The VPC
 	// may still be "building" immediately after create, during which the
